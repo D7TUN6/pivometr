@@ -2,14 +2,13 @@ import random
 from collections import defaultdict
 
 from telegram import (
-    Bot,
-    CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    Message,
     Update,
 )
 from telegram.ext import ContextTypes
+
+from botcommon import FORCE_REPLY, stats_message
 
 from . import db
 from . import i18n
@@ -70,7 +69,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if msg is None or msg.text is None:
         return
 
-    db_conn: "aiosqlite.Connection" = context.bot_data["db"]
+    db_conn = context.bot_data["db"]
     text = msg.text
     chat_id = msg.chat.id
     user = msg.from_user
@@ -86,6 +85,15 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     lower = clean_text.lower()
+    first_word = lower.split()[0] if lower.split() else ""
+
+    if first_word == "/force":
+        await msg.reply_text(FORCE_REPLY)
+        return
+
+    if first_word == "/stats":
+        await msg.reply_text(stats_message("pivometr"))
+        return
 
     pending_key = (chat_id, user_id)
     if pending_key in PENDING_ADDS:
@@ -193,7 +201,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query is None or query.data is None:
         return
 
-    db_conn: "aiosqlite.Connection" = context.bot_data["db"]
+    db_conn = context.bot_data["db"]
     data = query.data
     chat_id = query.message.chat.id if query.message else 0
     user_id = query.from_user.id

@@ -268,7 +268,21 @@ async def drink_exists(db: aiosqlite.Connection, chat_id: int, name: str) -> boo
         (chat_id, name),
     )
     row = await cursor.fetchone()
-    return row[0] > 0
+    if row[0] > 0:
+        return True
+
+    return await _fuzzy_drink(db, chat_id, name) is not None
+
+
+async def _fuzzy_drink(db: aiosqlite.Connection, chat_id: int, name: str):
+    cursor = await db.execute(
+        "SELECT DISTINCT name FROM drinks WHERE (chat_id = ? OR chat_id = -1)",
+        (chat_id,),
+    )
+    rows = await cursor.fetchall()
+    if not rows:
+        return None
+    return aliases.match_name(name, [row[0] for row in rows])
 
 
 async def resolve_drink(db: aiosqlite.Connection, chat_id: int, name: str) -> str:
@@ -285,7 +299,11 @@ async def resolve_drink(db: aiosqlite.Connection, chat_id: int, name: str) -> st
         (chat_id, name),
     )
     row = await cursor.fetchone()
-    return row[0] if row else name
+    if row:
+        return row[0]
+
+    matched = await _fuzzy_drink(db, chat_id, name)
+    return matched if matched else name
 
 
 async def log_drink(

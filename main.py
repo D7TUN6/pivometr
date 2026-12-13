@@ -3,12 +3,15 @@ import logging
 import os
 import signal
 import sys
+from pathlib import Path
 
 import aiosqlite
 from telegram import BotCommand
 from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filters
 
-from src import db
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from src import db  # noqa: E402
 from src.handlers import handle_callback, handle_message, set_bot_username
 
 logger = logging.getLogger(__name__)
@@ -33,15 +36,20 @@ def main():
         set_bot_username(bot_username)
         logger.info("bot: @%s (id %s)", bot_username, bot_info.id)
 
-        await application.bot.set_my_commands([
-            BotCommand("start", "start"),
-            BotCommand("help", "help"),
-            BotCommand("top", "top drinkers"),
-            BotCommand("drinks", "drinks list"),
-            BotCommand("add", "add drink"),
-            BotCommand("delete", "delete drink"),
-            BotCommand("lang", "language"),
-        ])
+        try:
+            await application.bot.set_my_commands([
+                BotCommand("start", "start"),
+                BotCommand("help", "help"),
+                BotCommand("top", "top drinkers"),
+                BotCommand("drinks", "drinks list"),
+                BotCommand("add", "add drink"),
+                BotCommand("delete", "delete drink"),
+                BotCommand("lang", "language"),
+                BotCommand("force", "все боты пишут мяу"),
+                BotCommand("stats", "статистика бота"),
+            ])
+        except Exception as exc:
+            logger.warning("failed to set bot commands (non-fatal): %s", exc)
 
     async def post_shutdown(application: Application):
         db_conn = application.bot_data.get("db")

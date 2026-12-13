@@ -58,3 +58,16 @@ src/
 ## License
 
 MIT
+
+
+## Container
+
+The repo ships a distroless `Containerfile`:
+
+```sh
+podman build -t docker.io/d7tun6/pivometr:latest .
+podman run --rm --userns=keep-id -v ./userdata:/data docker.io/d7tun6/pivometr:latest
+```
+
+Code in the image is read-only at runtime; state lives in the `/data` mount.
+Mount userdata at /data.

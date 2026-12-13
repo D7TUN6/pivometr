@@ -1,4 +1,3 @@
-import re
 
 
 def is_cyrillic(s):
@@ -6,7 +5,7 @@ def is_cyrillic(s):
 
 
 def is_hard_consonant(c):
-    return c in 'вкгзсптбмнфх'
+    return c in 'вкгзсптбмнфхлржшчщц'
 
 
 def generate_aliases(name):
@@ -20,6 +19,49 @@ def generate_aliases(name):
         _generate_english(lower, aliases)
 
     return [a for a in aliases if a != lower]
+
+
+_PUNCT = "!\"#$%&'()*+,./:;<=>?@[\\]^_`{|}~«»…"
+
+
+def split_words(text):
+    """Нижний регистр + отбрасывание висячей пунктуации, по словам."""
+    words = []
+    for chunk in text.lower().replace("-", " ").split():
+        chunk = chunk.strip(_PUNCT)
+        if chunk:
+            words.append(chunk)
+    return words
+
+
+def word_forms(word):
+    """Само слово + все сгенерированные формы (склонения/мн. число)."""
+    word = word.lower()
+    forms = {word}
+    forms.update(generate_aliases(word))
+    return forms
+
+
+def match_name(query, candidates):
+    """Ищет каноническое название напитка среди кандидатов по словам.
+
+    Сравнивает запрос слово за словом: каждое слово запроса должно
+    совпасть с исходной формой слова кандидата или с её алиасом.
+    Поэтому запросы из нескольких слов работают независимо от того,
+    какое именно слово было склонено ("болотной водички" ->
+    "болотная водичка", "соуни метала" -> "соуни метал").
+    """
+    query_words = split_words(query)
+    if not query_words:
+        return None
+
+    for candidate in candidates:
+        candidate_words = split_words(candidate)
+        if len(candidate_words) != len(query_words):
+            continue
+        if all(q in word_forms(c) for q, c in zip(query_words, candidate_words)):
+            return candidate
+    return None
 
 
 def _generate_russian(word, aliases):
@@ -42,13 +84,6 @@ def _generate_russian(word, aliases):
         aliases.add(stem2 + "кой")
         aliases.add(stem2 + "ке")
         aliases.add(stem2 + "ками")
-    elif suffix2 in ("га", "на", "ла", "ва"):
-        handled = True
-        aliases.add(stem1 + "и")
-        aliases.add(stem1 + "у")
-        aliases.add(stem1 + "ой")
-        aliases.add(stem1 + "е")
-        aliases.add(stem1 + "ами")
     elif suffix2 == "ая":
         handled = True
         aliases.add(stem2 + "ой")
@@ -69,6 +104,7 @@ def _generate_russian(word, aliases):
             aliases.add(stem1 + "ями")
         elif suffix1 == "а":
             aliases.add(stem1 + "ы")
+            aliases.add(stem1 + "и")
             aliases.add(stem1 + "у")
             aliases.add(stem1 + "ой")
             aliases.add(stem1 + "е")
